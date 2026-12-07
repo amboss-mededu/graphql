@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/ioutil"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -121,12 +120,19 @@ type NetworkQueryer struct {
 
 // ApplyResponseMiddlewares runs every response middleware against the parsed response and returns the first error
 func (q *NetworkQueryer) ApplyResponseMiddlewares(ctx context.Context, response map[string]interface{}) error {
-	for _, mware := range q.ResponseMiddlewares {
-		if err := mware(ctx, response); err != nil {
-			return err
-		}
+	if len(q.ResponseMiddlewares) == 0 {
+		return nil
 	}
-	return nil
+
+	// the middlewares get the span's context so that spans they start themselves show up underneath it
+	return traced(ctx, "queryer.response_middlewares", func(ctx context.Context) error {
+		for _, mware := range q.ResponseMiddlewares {
+			if err := mware(ctx, response); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // SendQuery is responsible for sending the provided payload to the desingated URL
@@ -177,7 +183,7 @@ func (q *NetworkQueryer) sendRequest(acc *http.Request) ([]byte, error) {
 	}
 
 	// read the full body
-	body, err := ioutil.ReadAll(resp.Body)
+	body, err := readBodyTraced(acc.Context(), resp.Body)
 	if err != nil {
 		return nil, err
 	}
