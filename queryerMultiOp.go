@@ -93,7 +93,7 @@ func (q *MultiOpQueryer) Query(ctx context.Context, input *QueryInput, receiver 
 	if err != nil {
 		return err
 	}
-	if err := decoder.Decode(unmarshaled["data"]); err != nil {
+	if err := traced(ctx, "queryer.decode", func(context.Context) error { return decoder.Decode(unmarshaled["data"]) }); err != nil {
 		return err
 	}
 
@@ -126,7 +126,7 @@ func (q *MultiOpQueryer) loadQuery(ctx context.Context, keys dataloader.Keys) []
 
 	// a place to handle each result
 	queryResults := []map[string]interface{}{}
-	err = json.Unmarshal(response, &queryResults)
+	err = traced(ctx, "queryer.unmarshal", func(context.Context) error { return json.Unmarshal(response, &queryResults) })
 	if err != nil {
 		// we need to result the same error for each result
 		for range keys {

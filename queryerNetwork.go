@@ -84,7 +84,7 @@ func (q *SingleRequestQueryer) Query(ctx context.Context, input *QueryInput, rec
 	}
 
 	result := map[string]interface{}{}
-	if err = json.Unmarshal(response, &result); err != nil {
+	if err = traced(ctx, "queryer.unmarshal", func(context.Context) error { return json.Unmarshal(response, &result) }); err != nil {
 		return err
 	}
 
@@ -101,7 +101,7 @@ func (q *SingleRequestQueryer) Query(ctx context.Context, input *QueryInput, rec
 	if err != nil {
 		return err
 	}
-	if err = decoder.Decode(result["data"]); err != nil {
+	if err = traced(ctx, "queryer.decode", func(context.Context) error { return decoder.Decode(result["data"]) }); err != nil {
 		return err
 	}
 
